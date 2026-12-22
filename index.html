@@ -200,7 +200,18 @@
             <h2 data-i18n="contact_h"></h2>
             <p class="lead" data-i18n="contact_lead"></p>
           </div>
-          <form class="form" id="form" novalidate>
+          <form
+            class="form"
+            id="form"
+            action="https://formspree.io/f/xjyranyp"
+            method="POST"
+            novalidate
+          >
+            <input
+              type="hidden"
+              name="_subject"
+              value="New project request from Lyvero Studio"
+            />
             <div class="row">
               <label
                 ><span data-i18n="f_name"></span
@@ -277,7 +288,7 @@
             </label>
             <input
               type="text"
-              name="_honey"
+              name="_gotcha"
               tabindex="-1"
               autocomplete="off"
               class="hp"

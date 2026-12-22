@@ -405,9 +405,7 @@ const works = [
 const LANGS = ["en", "ru", "et"];
 
 /* Адрес получателя заявок, закодированный в base64 для защиты от спам-ботов */
-const MAIL_TO = atob("bHl2ZXJvc3R1ZGlvQGdtYWlsLmNvbQ==");
-const FORM_ENDPOINT = "https://formsubmit.co/ajax/" + MAIL_TO;
-const FORM_TIMEOUT_MS = 100000; // Таймаут отправки (15 секунд)
+const FORM_TIMEOUT_MS = 20000; // Таймаут отправки (20 секунд)
 
 let lang = "en"; // Текущий выбранный язык
 let cat = "all"; // Текущая категория фильтра портфолио
@@ -610,41 +608,30 @@ function validateForm() {
 }
 
 
-async function sendToMail(d) {
+async function sendToMail(data) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FORM_TIMEOUT_MS);
 
   try {
-    const r = await fetch(FORM_ENDPOINT, {
+    const r = await fetch(form.action, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
+      headers: { Accept: "application/json" },
       signal: ctrl.signal,
-      body: JSON.stringify({
-        name: d.name,
-        email: d.email,
-        contact: d.contact || "-",
-        type: d.type || "-",
-        budget: d.budget || "-",
-        message: d.message,
-        _subject: "New project request from Lyvero Studio: " + d.name,
-        _replyto: d.email,
-        _template: "table",
-        _captcha: "false",
-        _honey: d._honey || "",
-        _autoresponse: t("f_auto"),
-      }),
+      body: data,
     });
 
-    const j = await r.json();
-
-    if (!r.ok || String(j.success).toLowerCase() === "false") {
-      throw new Error(j.message || "FormSubmit error: HTTP " + r.status);
+    let j = null;
+    try {
+      j = await r.json();
+    } catch (e) {
+      /* не-JSON ответ обрабатывается мягко */
     }
 
-    return j;
+    if (!r.ok || (j && j.errors)) {
+      throw new Error(
+        "Formspree: HTTP " + r.status + (j && j.error ? " — " + j.error : ""),
+      );
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -653,9 +640,9 @@ async function sendToMail(d) {
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const d = Object.fromEntries(new FormData(form));
+  const data = new FormData(form);
 
-  if (d._honey) return; // Проверка скрытого антиспам-поля (ловушки для ботов)
+  if (data.get("_gotcha")) return; // скрытое антиспам-поле (ловушка для ботов)
 
   if (!validateForm()) {
     setStatus(t("f_bad"), "err");
@@ -667,7 +654,7 @@ form.addEventListener("submit", async (e) => {
   setStatus("");
 
   try {
-    await sendToMail(d);
+    await sendToMail(data);
     form.reset();
     setStatus(t("f_ok"), "ok");
   } catch (err) {
